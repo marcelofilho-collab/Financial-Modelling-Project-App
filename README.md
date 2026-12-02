@@ -2,7 +2,7 @@
 
 **Group I · 2270 Financial Modeling · Nova SBE**
 
-**Live app:** PASTE-STREAMLIT-URL-HERE
+**Live app:** https://fm-group-i-home-deposit.streamlit.app/
 
 An interactive version of the strategy in our investor prospectus. The portfolio is 50% SHY, 25% AGG, 15% VTI and 10% GLD, rebalanced quarterly, and is compared with the Vanguard LifeStrategy Income Fund (VASIX).
 
