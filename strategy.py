@@ -35,21 +35,48 @@ def _no_tz(x):
     return x
 
 
-def load_data(start=START, end=END):
-    """Adjusted ETF prices, daily risk-free rate and benchmark prices on the same trading days."""
-    raw = yf.download(TICKERS, start=start, end=end, interval="1d", auto_adjust=True, progress=False)
-    prices = _no_tz(raw["Close"][TICKERS]).dropna()            # keep days where all four ETFs trade
+SNAPSHOT = "yahoo_snapshot.csv"   # backup copy of the same Yahoo Finance data (see README)
 
-    irx = yf.download(RF_TICKER, start=start, end=end, interval="1d",
-                      auto_adjust=False, progress=False)["Close"].squeeze()
-    irx = _no_tz(irx).reindex(prices.index).ffill()
+
+def _prepare(etf_close, irx, bench_raw):
+    """Same cleaning as the notebook: keep days where all four ETFs trade, align the
+    T-bill yield and the benchmark to those days and carry the last value forward."""
+    prices = etf_close[TICKERS].dropna()
+    irx = irx.dropna().reindex(prices.index).ffill()
     rf_daily = (1 + irx.shift(1) / 100) ** (1 / PPY) - 1       # yield known at t-1 (no look-ahead)
     rf_daily.name = "rf"
-
-    bench_raw = yf.download(BENCH, start=start, end=end, interval="1d",
-                            auto_adjust=True, progress=False)["Close"].squeeze()
-    bench_px = _no_tz(bench_raw).reindex(prices.index).ffill()
+    bench_px = bench_raw.dropna().reindex(prices.index).ffill()
     return prices, rf_daily, bench_px
+
+
+def _download_live(start, end):
+    def get(tickers, adjust):
+        d = yf.download(tickers, start=start, end=end, interval="1d", auto_adjust=adjust,
+                        progress=False, timeout=20)
+        return _no_tz(d["Close"])
+    etf = get(TICKERS, True)
+    irx = get(RF_TICKER, False).squeeze()
+    bench = get(BENCH, True).squeeze()
+    if (len(etf.dropna()) < 250 or not set(TICKERS) <= set(etf.columns)
+            or irx.dropna().empty or bench.dropna().empty):
+        raise RuntimeError("Yahoo Finance returned incomplete data")
+    return _prepare(etf, irx, bench)
+
+
+def _load_snapshot(start, end, path=SNAPSHOT):
+    snap = pd.read_csv(path, index_col=0, parse_dates=True)
+    snap = snap[(snap.index >= pd.Timestamp(start)) & (snap.index < pd.Timestamp(end))]   # END exclusive
+    return _prepare(snap[TICKERS], snap[RF_TICKER], snap[BENCH])
+
+
+def load_data(start=START, end=END):
+    """Adjusted ETF prices, daily risk-free rate and benchmark prices on the same trading days.
+    Tries the Yahoo Finance API first. If Yahoo blocks the request (common on shared cloud
+    servers), it uses the backup copy of the same Yahoo data stored in the repository."""
+    try:
+        return (*_download_live(start, end), "live")
+    except Exception:
+        return (*_load_snapshot(start, end), "snapshot")
 
 
 # ---------------------------------------------------------------------------

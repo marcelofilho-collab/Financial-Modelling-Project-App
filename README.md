@@ -32,3 +32,5 @@ streamlit run app.py
 
 ## Data
 Yahoo Finance via the `yfinance` package: daily adjusted prices (total return) for SHY, AGG, VTI, GLD and VASIX, and the 13-week T-bill yield (^IRX). No API key is needed.
+
+Yahoo Finance often blocks requests from shared cloud servers such as Streamlit Community Cloud (HTTP 429, "too many requests"). The app always tries the live API first. If Yahoo blocks the request, the app uses `yahoo_snapshot.csv`, a copy of the same Yahoo Finance data that we downloaded through the same API in Google Colab, and says so on screen.

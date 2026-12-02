@@ -74,13 +74,17 @@ if end <= start + dt.timedelta(days=365):
 # ---------------------------------------------------------------------------
 # Data and backtests
 # ---------------------------------------------------------------------------
-load = st.cache_data(ttl=24 * 3600, show_spinner=False)(s.load_data)
+load = st.cache_data(ttl=6 * 3600, show_spinner=False)(s.load_data)
 try:
     with st.spinner("Downloading prices from Yahoo Finance…"):
-        prices, rf_daily, bench_px = load(str(start), str(end))
+        prices, rf_daily, bench_px, source = load(str(start), str(end))
 except Exception as e:
-    st.error(f"Could not download the data from Yahoo Finance ({e}). Please try again in a minute.")
+    st.error(f"Could not load the data ({e}). Please try again in a minute.")
     st.stop()
+
+if source == "snapshot":
+    st.caption("Yahoo Finance is not responding to this server right now, so the app is using the backup "
+               "copy of the same Yahoo Finance data stored in its GitHub repository.")
 
 target = pd.Series(weights_pct, dtype=float)[s.TICKERS] / 100
 freq = FREQS[freq_label]
